@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 番茄钟</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f0f0f;
+    color: #e8e8e8;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+
+  /* 背景装饰 */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, rgba(255,85,85,0.06) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, rgba(255,140,85,0.04) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 40px;
+    padding: 20px;
+  }
+
+  /* 模式切换 */
+  .mode-switcher {
+    display: flex;
+    background: #1a1a1a;
+    border-radius: 16px;
+    padding: 4px;
+    gap: 2px;
+    border: 1px solid #2a2a2a;
+  }
+
+  .mode-btn {
+    padding: 10px 22px;
+    border: none;
+    background: transparent;
+    color: #888;
+    border-radius: 13px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    white-space: nowrap;
+    font-family: inherit;
+  }
+
+  .mode-btn:hover { color: #ccc; }
+  .mode-btn.active {
+    background: #2a2a2a;
+    color: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+
+  /* 番茄图标 */
+  .tomato-icon {
+    font-size: 48px;
+    animation: float 3s ease-in-out infinite;
+    filter: drop-shadow(0 4px 20px rgba(255,85,85,0.3));
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  /* 计时器 */
+  .timer-ring-container {
+    position: relative;
+    width: 320px;
+    height: 320px;
+  }
+
+  .timer-ring {
+    transform: rotate(-90deg);
+    width: 100%;
+    height: 100%;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: #1e1e1e;
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: #ff5555;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear;
+  }
+
+  .ring-progress.break {
+    stroke: #4ecb71;
+  }
+
+  .ring-progress.long-break {
+    stroke: #5b9cf5;
+  }
+
+  .timer-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .time-display {
+    font-size: 72px;
+    font-weight: 600;
+    letter-spacing: -2px;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+    color: #fff;
+  }
+
+  .time-label {
+    font-size: 13px;
+    color: #777;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  /* 控制按钮 */
+  .controls {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    outline: none;
+  }
+
+  .btn:focus-visible {
+    outline: 2px solid rgba(255,255,255,0.5);
+    outline-offset: 2px;
+  }
+
+  .btn-play {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #ff5555;
+    color: #fff;
+    font-size: 24px;
+    box-shadow: 0 4px 24px rgba(255,85,85,0.35);
+  }
+
+  .btn-play:hover {
+    background: #ff6b6b;
+    transform: scale(1.05);
+    box-shadow: 0 6px 30px rgba(255,85,85,0.45);
+  }
+
+  .btn-play:active {
+    transform: scale(0.95);
+    box-shadow: 0 2px 12px rgba(255,85,85,0.3);
+  }
+
+  .btn-play.paused {
+    background: #4ecb71;
+    box-shadow: 0 4px 24px rgba(78,203,113,0.35);
+  }
+
+  .btn-play.paused:hover {
+    background: #5fd87f;
+    box-shadow: 0 6px 30px rgba(78,203,113,0.45);
+  }
+
+  .btn-secondary {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #1e1e1e;
+    color: #888;
+    font-size: 18px;
+    border: 1px solid #2a2a2a;
+  }
+
+  .btn-secondary:hover {
+    background: #2a2a2a;
+    color: #fff;
+    border-color: #3a3a3a;
+  }
+
+  .btn-secondary:active {
+    background: #333;
+    transform: scale(0.95);
+  }
+
+  /* 统计 */
+  .stats {
+    display: flex;
+    gap: 32px;
+    color: #666;
+    font-size: 13px;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .stat-value {
+    font-size: 20px;
+    font-weight: 600;
+    color: #aaa;
+  }
+
+  .stat-label {
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 11px;
+  }
+
+  /* Toast 提示 */
+  .toast {
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-120px);
+    background: #2a2a2a;
+    color: #fff;
+    padding: 12px 28px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid #3a3a3a;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  .toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 响应式 */
+  @media (max-width: 480px) {
+    .timer-ring-container {
+      width: 260px;
+      height: 260px;
+    }
+    .time-display { font-size: 56px; }
+    .mode-btn { padding: 8px 16px; font-size: 13px; }
+    .stats { gap: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 番茄动画 -->
+  <div class="tomato-icon" id="tomatoIcon">🍅</div>
+
+  <!-- 模式切换 -->
+  <div class="mode-switcher" id="modeSwitcher">
+    <button class="mode-btn active" data-mode="focus">🍅 专注 25</button>
+    <button class="mode-btn" data-mode="shortBreak">☕ 短休 5</button>
+    <button class="mode-btn" data-mode="longBreak">🌴 长休 15</button>
+  </div>
+
+  <!-- 环形计时器 -->
+  <div class="timer-ring-container">
+    <svg class="timer-ring" viewBox="0 0 200 200">
+      <circle class="ring-bg" cx="100" cy="100" r="92"/>
+      <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="92"
+              stroke-dasharray="578.053" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-text">
+      <span class="time-display" id="timeDisplay">25:00</span>
+      <span class="time-label" id="timeLabel">专注</span>
+    </div>
+  </div>
+
+  <!-- 控制 -->
+  <div class="controls">
+    <button class="btn btn-secondary" id="btnReset" title="重置">↺</button>
+    <button class="btn btn-play" id="btnPlay" title="开始">▶</button>
+    <button class="btn btn-secondary" id="btnSkip" title="跳过">⏭</button>
+  </div>
+
+  <!-- 统计 -->
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-value" id="sessionCount">0</span>
+      <span class="stat-label">今日番茄</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="totalMinutes">0</span>
+      <span class="stat-label">专注分钟</span>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  const MODES = {
+    focus:       { label: '专注', icon: '🍅', minutes: 25, color: '#ff5555', ringClass: '' },
+    shortBreak:  { label: '短休', icon: '☕', minutes: 5,  color: '#4ecb71', ringClass: 'break' },
+    longBreak:   { label: '长休', icon: '🌴', minutes: 15, color: '#5b9cf5', ringClass: 'long-break' },
+  };
+
+  const CIRCUMFERENCE = 2 * Math.PI * 92; // ~578.053
+
+  // DOM
+  const timeDisplay = document.getElementById('timeDisplay');
+  const timeLabel   = document.getElementById('timeLabel');
+  const ringProgress = document.getElementById('ringProgress');
+  const btnPlay     = document.getElementById('btnPlay');
+  const btnReset    = document.getElementById('btnReset');
+  const btnSkip     = document.getElementById('btnSkip');
+  const tomatoIcon  = document.getElementById('tomatoIcon');
+  const toast       = document.getElementById('toast');
+  const sessionCountEl = document.getElementById('sessionCount');
+  const totalMinutesEl = document.getElementById('totalMinutes');
+  const modeBtns    = document.querySelectorAll('.mode-btn');
+
+  // 状态
+  let currentMode   = 'focus';
+  let timeLeft      = MODES.focus.minutes * 60;
+  let totalSeconds  = timeLeft;
+  let isRunning     = false;
+  let timerInterval = null;
+  let sessionCount  = parseInt(localStorage.getItem('pomodoro_sessions_today') || '0');
+  let totalMinutes  = parseInt(localStorage.getItem('pomodoro_minutes_today') || '0');
+  let todayDate     = localStorage.getItem('pomodoro_date') || '';
+
+  // 检查日期重置
+  const today = new Date().toDateString();
+  if (todayDate !== today) {
+    sessionCount = 0;
+    totalMinutes = 0;
+    localStorage.setItem('pomodoro_sessions_today', '0');
+    localStorage.setItem('pomodoro_minutes_today', '0');
+    localStorage.setItem('pomodoro_date', today);
+  }
+
+  // 初始化
+  updateStats();
+  updateDisplay();
+  ringProgress.style.strokeDasharray = CIRCUMFERENCE;
+  ringProgress.style.strokeDashoffset = '0';
+
+  // 音频上下文 (提示音)
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function playBeep(freq = 800, duration = 150, type = 'sine') {
+    try {
+      const ctx = getAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration / 1000);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + duration / 1000);
+    } catch (e) { /* 静默处理 */ }
+  }
+
+  function playEndSound() {
+    // 三段提示音
+    [523, 659, 784].forEach((freq, i) => {
+      setTimeout(() => playBeep(freq, 200, 'triangle'), i * 200);
+    });
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toast._timeout);
+    toast._timeout = setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  // 桌面通知
+  function notify(title, body) {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body, icon: '🍅' });
+    } else if ('Notification' in window && Notification.permission !== 'denied') {
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') new Notification(title, { body, icon: '🍅' });
+      });
+    }
+  }
+
+  // 请求通知权限
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
+  function switchMode(mode) {
+    if (isRunning) {
+      pauseTimer();
+      btnPlay.classList.add('paused');
+    }
+
+    currentMode = mode;
+    const m = MODES[mode];
+    timeLeft = m.minutes * 60;
+    totalSeconds = timeLeft;
+
+    // UI
+    modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    tomatoIcon.textContent = m.icon;
+    timeLabel.textContent = m.label;
+    btnPlay.style.background = m.color;
+    btnPlay.style.boxShadow = `0 4px 24px ${m.color}44`;
+
+    // Ring
+    ringProgress.className = 'ring-progress ' + m.ringClass;
+    ringProgress.style.stroke = m.color;
+
+    updateDisplay();
+    ringProgress.style.strokeDashoffset = '0';
+    ringProgress.style.transition = 'none';
+    // force reflow
+    ringProgress.getBoundingClientRect();
+    ringProgress.style.transition = 'stroke-dashoffset 1s linear';
+  }
+
+  function updateDisplay() {
+    const mins = Math.floor(timeLeft / 60);
+    const secs = timeLeft % 60;
+    timeDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    // 更新环形进度
+    const fraction = 1 - (timeLeft / totalSeconds);
+    ringProgress.style.strokeDashoffset = (CIRCUMFERENCE * fraction).toFixed(3);
+  }
+
+  function updateStats() {
+    sessionCountEl.textContent = sessionCount;
+    totalMinutesEl.textContent = totalMinutes;
+  }
+
+  function saveStats() {
+    localStorage.setItem('pomodoro_sessions_today', sessionCount);
+    localStorage.setItem('pomodoro_minutes_today', totalMinutes);
+    localStorage.setItem('pomodoro_date', today);
+  }
+
+  function tick() {
+    if (timeLeft <= 0) {
+      completeTimer();
+      return;
+    }
+    timeLeft--;
+    updateDisplay();
+    document.title = `${String(Math.floor(timeLeft / 60)).padStart(2, '0')}:${String(timeLeft % 60).padStart(2, '0')} - 🍅`;
+  }
+
+  function completeTimer() {
+    pauseTimer();
+    playEndSound();
+
+    if (currentMode === 'focus') {
+      sessionCount++;
+      totalMinutes += MODES.focus.minutes;
+      updateStats();
+      saveStats();
+      showToast(`🎉 专注完成！已累计 ${sessionCount} 个番茄`);
+      notify('🍅 番茄钟完成！', `专注 ${MODES.focus.minutes} 分钟完成，休息一下吧~`);
+      // 自动切换到短休
+      switchMode('shortBreak');
+    } else if (currentMode === 'shortBreak') {
+      showToast('☕ 休息结束，继续加油！');
+      notify('☕ 休息结束', '准备好下一个番茄了吗？');
+      switchMode('focus');
+    } else if (currentMode === 'longBreak') {
+      showToast('🌴 长休结束，元气满满！');
+      notify('🌴 长休结束', '准备好迎接新的挑战了吗？');
+      switchMode('focus');
+    }
+
+    document.title = '🍅 番茄钟';
+  }
+
+  function startTimer() {
+    if (isRunning) return;
+    isRunning = true;
+    btnPlay.classList.remove('paused');
+    btnPlay.innerHTML = '⏸';
+    document.title = `${String(Math.floor(timeLeft / 60)).padStart(2, '0')}:${String(timeLeft % 60).padStart(2, '0')} - 🍅`;
+    timerInterval = setInterval(tick, 1000);
+  }
+
+  function pauseTimer() {
+    if (!isRunning) return;
+    isRunning = false;
+    btnPlay.classList.add('paused');
+    btnPlay.innerHTML = '▶';
+    document.title = '🍅 番茄钟 - 已暂停';
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  function resetTimer() {
+    if (isRunning) pauseTimer();
+    const m = MODES[currentMode];
+    timeLeft = m.minutes * 60;
+    totalSeconds = timeLeft;
+    btnPlay.classList.add('paused');
+    btnPlay.innerHTML = '▶';
+    document.title = '🍅 番茄钟';
+    updateDisplay();
+    ringProgress.style.transition = 'none';
+    ringProgress.style.strokeDashoffset = '0';
+    ringProgress.getBoundingClientRect();
+    ringProgress.style.transition = 'stroke-dashoffset 1s linear';
+  }
+
+  function skipTimer() {
+    if (currentMode === 'focus') {
+      showToast('⏭ 已跳过本次专注');
+    }
+    timeLeft = 0;
+    updateDisplay();
+    completeTimer();
+  }
+
+  // 事件绑定
+  btnPlay.addEventListener('click', () => {
+    if (isRunning) pauseTimer();
+    else startTimer();
+  });
+
+  btnReset.addEventListener('click', resetTimer);
+  btnSkip.addEventListener('click', skipTimer);
+
+  modeBtns.forEach(btn => {
+    btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+  });
+
+  // 键盘快捷键
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    switch (e.code) {
+      case 'Space':
+        e.preventDefault();
+        if (isRunning) pauseTimer(); else startTimer();
+        break;
+      case 'KeyR':
+        resetTimer();
+        break;
+      case 'ArrowRight':
+        skipTimer();
+        break;
+      case 'Digit1':
+        switchMode('focus');
+        break;
+      case 'Digit2':
+        switchMode('shortBreak');
+        break;
+      case 'Digit3':
+        switchMode('longBreak');
+        break;
+    }
+  });
+
+  // 页面可见性变化 — 防后台继续
+  document.addEventListener('visibilitychange', () => {
+    // 允许后台运行，但用页面标题保持显示
+  });
+
+  console.log('🍅 番茄钟已就绪！');
+  console.log('  快捷键: 空格=开始/暂停, R=重置, →=跳过, 1/2/3=切换模式');
+</script>
+</body>
+</html>

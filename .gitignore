@@ -1,0 +1,13 @@
+# System files
+Thumbs.db
+Desktop.ini
+*.tmp
+
+# Code editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Claude Code
+.claude/
